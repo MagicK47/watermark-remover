@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>图片去水印工具 - 荧果出品</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            color: #333;
+            overflow-x: hidden;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        header {
+            text-align: center;
+            padding: 30px 20px;
+            color: white;
+        }
+        
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 10px;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+        
+        .subtitle {
+            opacity: 0.9;
+            font-size: 0.95rem;
+        }
+        
+        .main-card {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            margin-bottom: 20px;
+        }
+        
+        /* 上传区域 */
+        .upload-area {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 40px 20px;
+            text-align: center;
+            background: #f8f9ff;
+            transition: all 0.3s;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .upload-area:hover {
+            border-color: #764ba2;
+            background: #f0f2ff;
+        }
+        
+        .upload-area.dragover {
+            border-color: #764ba2;
+            background: #e8ebff;
+            transform: scale(1.02);
+        }
+        
+        .upload-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
+        }
+        
+        .upload-text {
+            font-size: 1.1rem;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        
+        .upload-hint {
+            font-size: 0.85rem;
+            color: #999;
+        }
+        
+        #fileInput {
+            display: none;
+        }
+        
+        /* 工具栏 */
+        .toolbar {
+            display: none;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 20px 0;
+            padding: 15px;
+            background: #f8f9ff;
+            border-radius: 12px;
+        }
+        
+        .toolbar.active {
+            display: flex;
+        }
+        
+        .tool-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        
+        .tool-label {
+            font-size: 0.85rem;
+            color: #666;
+            font-weight: 500;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 25px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+        
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+        
+        .btn-danger {
+            background: #ff6b6b;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: #ff5252;
+        }
+        
+        /* 画笔大小 */
+        .size-selector {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .size-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: 2px solid #ddd;
+            background: white;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+        }
+        
+        .size-btn.active {
+            border-color: #667eea;
+            background: #667eea;
+        }
+        
+        .size-btn::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #333;
+            border-radius: 50%;
+        }
+        
+        .size-btn[data-size="10"]::after { width: 6px; height: 6px; }
+        .size-btn[data-size="20"]::after { width: 10px; height: 10px; }
+        .size-btn[data-size="40"]::after { width: 18px; height: 18px; }
+        
+        /* 画布区域 */
+        .canvas-container {
+            display: none;
+            position: relative;
+            margin: 20px 0;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            background: #f0f0f0;
+            touch-action: none;
+        }
+        
+        .canvas-container.active {
+            display: block;
+        }
+        
+        #mainCanvas {
+            display: block;
+            max-width: 100%;
+            cursor: crosshair;
+        }
+        
+        .canvas-hint {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+        
+        /* 对比按钮 */
+        .compare-btn {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            user-select: none;
+        }
+        
+        .compare-btn:active {
+            background: rgba(0,0,0,0.9);
+        }
+        
+        /* 进度条 */
+        .progress-container {
+            display: none;
+            margin: 20px 0;
+        }
+        
+        .progress-container.active {
+            display: block;
+        }
+        
+        .progress-bar {
+            height: 6px;
+            background: #e0e0e0;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            width: 0%;
+            transition: width 0.3s;
+        }
+        
+        .progress-text {
+            text-align: center;
+            margin-top: 8px;
+            font-size: 0.85rem;
+            color: #666;
+        }
+        
+        /* 下载区域 */
+        .download-area {
+            display: none;
+            text-align: center;
+            padding: 20px;
+            background: #f0fff4;
+            border-radius: 12px;
+            margin-top: 20px;
+        }
+        
+        .download-area.active {
+            display: block;
+        }
+        
+        .success-icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+        
+        /* 使用说明 */
+        .instructions {
+            background: #f8f9ff;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        
+        .instructions h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.1rem;
+        }
+        
+        .instructions ol {
+            padding-left: 20px;
+            color: #555;
+            line-height: 1.8;
+        }
+        
+        .instructions li {
+            margin-bottom: 8px;
+        }
+        
+        /* 页脚 */
+        footer {
+            text-align: center;
+            padding: 20px;
+            color: rgba(255,255,255,0.8);
+            font-size: 0.85rem;
+        }
+        
+        /* 移动端适配 */
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+            
+            h1 {
+                font-size: 1.5rem;
+            }
+            
+            .main-card {
+                padding: 15px;
+                border-radius: 15px;
+            }
+            
+            .upload-area {
+                padding: 30px 15px;
+            }
+            
+            .upload-icon {
+                font-size: 36px;
+            }
+            
+            .toolbar {
+                padding: 10px;
+            }
+            
+            .btn {
+                padding: 8px 15px;
+                font-size: 0.85rem;
+            }
+            
+            .tool-group {
+                width: 100%;
+                justify-content: center;
+            }
+            
+            .canvas-hint {
+                font-size: 0.75rem;
+                padding: 6px 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🖼️ 图片去水印工具</h1>
+            <p class="subtitle">上传图片，涂抹水印区域，一键去除</p>
+        </header>
+        
+        <div class="main-card">
+            <!-- 上传区域 -->
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">📤</div>
+                <div class="upload-text">点击或拖拽上传图片</div>
+                <div class="upload-hint">支持 JPG、PNG、WebP 格式</div>
+                <input type="file" id="fileInput" accept="image/*">
+            </div>
+            
+            <!-- 工具栏 -->
+            <div class="toolbar" id="toolbar">
+                <div class="tool-group">
+                    <span class="tool-label">画笔大小：</span>
+                    <div class="size-selector">
+                        <button class="size-btn" data-size="10"></button>
+                        <button class="size-btn active" data-size="20"></button>
+                        <button class="size-btn" data-size="40"></button>
+                    </div>
+                </div>
+                
+                <div class="tool-group">
+                    <button class="btn btn-secondary" id="undoBtn">↩️ 撤销</button>
+                    <button class="btn btn-danger" id="clearBtn">🗑️ 清除</button>
+                </div>
+                
+                <div class="tool-group">
+                    <button class="btn btn-primary" id="processBtn">✨ 去除水印</button>
+                </div>
+            </div>
+            
+            <!-- 进度条 -->
+            <div class="progress-container" id="progressContainer">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+                <div class="progress-text" id="progressText">处理中... 0%</div>
+            </div>
+            
+            <!-- 画布区域 -->
+            <div class="canvas-container" id="canvasContainer">
+                <canvas id="mainCanvas"></canvas>
+                <div class="canvas-hint">涂抹水印区域，然后点击"去除水印"</div>
+                <button class="compare-btn" id="compareBtn">按住对比原图</button>
+            </div>
+            
+            <!-- 下载区域 -->
+            <div class="download-area" id="downloadArea">
+                <div class="success-icon">✅</div>
+                <p>处理完成！</p>
+                <a id="downloadLink" class="btn btn-primary" download="去除水印.png">
+                    💾 下载图片
+                </a>
+            </div>
+            
+            <!-- 使用说明 -->
+            <div class="instructions">
+                <h3>📖 使用说明</h3>
+                <ol>
+                    <li>点击上方区域上传需要去水印的图片</li>
+                    <li>用鼠标/手指涂抹水印所在区域（可以多次涂抹）</li>
+                    <li>点击"✨ 去除水印"按钮等待处理</li>
+                    <li>处理完成后下载图片</li>
+                </ol>
+                <p style="margin-top: 15px; color: #999; font-size: 0.85rem;">
+                    💡 提示：按住"对比原图"按钮可以查看原图效果
+                </p>
+            </div>
+        </div>
+        
+        <footer>
+            <p>荧果科技出品 🦅 浏览器本地处理，图片不会上传到服务器</p>
+        </footer>
+    </div>
+
+    <script>
+        // 全局变量
+        let originalImage = null;
+        let currentImage = null;
+        let maskCanvas = null;
+        let isDrawing = false;
+        let brushSize = 20;
+        let history = [];
+        let historyStep = -1;
+        
+        // DOM 元素
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const toolbar = document.getElementById('toolbar');
+        const canvasContainer = document.getElementById('canvasContainer');
+        const mainCanvas = document.getElementById('mainCanvas');
+        const ctx = mainCanvas.getContext('2d');
+        const progressContainer = document.getElementById('progressContainer');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+        const downloadArea = document.getElementById('downloadArea');
+        const downloadLink = document.getElementById('downloadLink');
+        const compareBtn = document.getElementById('compareBtn');
+        
+        // 上传相关
+        uploadArea.addEventListener('click', () => fileInput.click());
+        
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+        
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                loadImage(files[0]);
+            }
+        });
+        
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                loadImage(e.target.files[0]);
+            }
+        });
+        
+        // 加载图片
+        function loadImage(file) {
+            if (!file.type.startsWith('image/')) {
+                alert('请选择图片文件');
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    originalImage = img;
+                    initCanvas(img);
+                    showToolbar();
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+        
+        // 初始化画布
+        function initCanvas(img) {
+            // 计算画布尺寸（最大宽度800px）
+            const maxWidth = Math.min(800, window.innerWidth - 40);
+            const scale = Math.min(1, maxWidth / img.width);
+            
+            mainCanvas.width = img.width * scale;
+            mainCanvas.height = img.height * scale;
+            
+            ctx.drawImage(img, 0, 0, mainCanvas.width, mainCanvas.height);
+            
+            // 创建蒙版画布
+            maskCanvas = document.createElement('canvas');
+            maskCanvas.width = mainCanvas.width;
+            maskCanvas.height = mainCanvas.height;
+            
+            saveState();
+            
+            canvasContainer.classList.add('active');
+            downloadArea.classList.remove('active');
+        }
+        
+        // 显示工具栏
+        function showToolbar() {
+            uploadArea.style.display = 'none';
+            toolbar.classList.add('active');
+        }
+        
+        // 画笔大小选择
+        document.querySelectorAll('.size-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                brushSize = parseInt(btn.dataset.size);
+            });
+        });
+        
+        // 画布绘制
+        function getPos(e) {
+            const rect = mainCanvas.getBoundingClientRect();
+            const clientX = e.clientX || (e.touches && e.touches[0].clientX);
+            const clientY = e.clientY || (e.touches && e.touches[0].clientY);
+            return {
+                x: (clientX - rect.left) * (mainCanvas.width / rect.width),
+                y: (clientY - rect.top) * (mainCanvas.height / rect.height)
+            };
+        }
+        
+        function startDrawing(e) {
+            e.preventDefault();
+            isDrawing = true;
+            const pos = getPos(e);
+            draw(pos.x, pos.y);
+        }
+        
+        function draw(x, y) {
+            const maskCtx = maskCanvas.getContext('2d');
+            maskCtx.globalCompositeOperation = 'source-over';
+            maskCtx.fillStyle = 'rgba(255, 0, 0, 0.5)';
+            maskCtx.beginPath();
+            maskCtx.arc(x, y, brushSize / 2, 0, Math.PI * 2);
+            maskCtx.fill();
+            
+            // 在主画布上显示蒙版
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.drawImage(originalImage, 0, 0, mainCanvas.width, mainCanvas.height);
+            ctx.drawImage(maskCanvas, 0, 0);
+        }
+        
+        function stopDrawing() {
+            if (isDrawing) {
+                isDrawing = false;
+                saveState();
+            }
+        }
+        
+        mainCanvas.addEventListener('mousedown', startDrawing);
+        mainCanvas.addEventListener('mousemove', (e) => {
+            if (isDrawing) {
+                const pos = getPos(e);
+                draw(pos.x, pos.y);
+            }
+        });
+        mainCanvas.addEventListener('mouseup', stopDrawing);
+        mainCanvas.addEventListener('mouseout', stopDrawing);
+        
+        // 触摸支持
+        mainCanvas.addEventListener('touchstart', startDrawing, { passive: false });
+        mainCanvas.addEventListener('touchmove', (e) => {
+            if (isDrawing) {
+                const pos = getPos(e);
+                draw(pos.x, pos.y);
+            }
+        }, { passive: false });
+        mainCanvas.addEventListener('touchend', stopDrawing);
+        
+        // 保存状态
+        function saveState() {
+            historyStep++;
+            if (historyStep < history.length) {
+                history.length = historyStep;
+            }
+            history.push(maskCanvas.toDataURL());
+        }
+        
+        // 撤销
+        document.getElementById('undoBtn').addEventListener('click', () => {
+            if (historyStep > 0) {
+                historyStep--;
+                const img = new Image();
+                img.onload = () => {
+                    const maskCtx = maskCanvas.getContext('2d');
+                    maskCtx.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
+                    maskCtx.drawImage(img, 0, 0);
+                    ctx.drawImage(originalImage, 0, 0, mainCanvas.width, mainCanvas.height);
+                    ctx.drawImage(maskCanvas, 0, 0);
+                };
+                img.src = history[historyStep];
+            }
+        });
+        
+        // 清除
+        document.getElementById('clearBtn').addEventListener('click', () => {
+            const maskCtx = maskCanvas.getContext('2d');
+            maskCtx.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
+            ctx.drawImage(originalImage, 0, 0, mainCanvas.width, mainCanvas.height);
+            saveState();
+        });
+        
+        // 对比原图
+        compareBtn.addEventListener('mousedown', () => {
+            ctx.drawImage(originalImage, 0, 0, mainCanvas.width, mainCanvas.height);
+        });
+        
+        compareBtn.addEventListener('mouseup', () => {
+            ctx.drawImage(currentImage || originalImage, 0, 0, mainCanvas.width, mainCanvas.height);
+            ctx.drawImage(maskCanvas, 0, 0);
+        });
+        
+        compareBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            ctx.drawImage(originalImage, 0, 0, mainCanvas.width, mainCanvas.height);
+        });
+        
+        compareBtn.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            ctx.drawImage(currentImage || originalImage, 0, 0, mainCanvas.width, mainCanvas.height);
+            ctx.drawImage(maskCanvas, 0, 0);
+        });
+        
+        // 处理去水印
+        document.getElementById('processBtn').addEventListener('click', async () => {
+            progressContainer.classList.add('active');
+            progressFill.style.width = '0%';
+            progressText.textContent = '处理中... 0%';
+            
+            // 创建处理后的画布
+            const resultCanvas = document.createElement('canvas');
+            resultCanvas.width = mainCanvas.width;
+            resultCanvas.height = mainCanvas.height;
+            const resultCtx = resultCanvas.getContext('2d');
+            
+            // 绘制原图
+            resultCtx.drawImage(originalImage, 0, 0, resultCanvas.width, resultCanvas.height);
+            
+            // 获取图像数据
+            const imageData = resultCtx.getImageData(0, 0, resultCanvas.width, resultCanvas.height);
+            const maskData = maskCanvas.getContext('2d').getImageData(0, 0, maskCanvas.width, maskCanvas.height);
+            
+            // 处理像素
+            const pixels = imageData.data;
+            const mask = maskData.data;
+            const total = pixels.length / 4;
+            let processed = 0;
+            
+            // 获取蒙版区域
+            const maskPixels = [];
+            for (let i = 0; i < mask.length; i += 4) {
+                if (mask[i + 3] > 128) { // 半透明以上视为蒙版
+                    maskPixels.push(i / 4);
+                }
+            }
+            
+            if (maskPixels.length === 0) {
+                alert('请先涂抹水印区域');
+                progressContainer.classList.remove('active');
+                return;
+            }
+            
+            // 分批处理，显示进度
+            const batchSize = 1000;
+            for (let i = 0; i < maskPixels.length; i += batchSize) {
+                const batch = maskPixels.slice(i, i + batchSize);
+                
+                batch.forEach(idx => {
+                    const x = idx % resultCanvas.width;
+                    const y = Math.floor(idx / resultCanvas.width);
+                    
+                    // 使用周围像素修复（简单模糊）
+                    let r = 0, g = 0, b = 0, count = 0;
+                    const radius = 10;
+                    
+                    for (let dy = -radius; dy <= radius; dy++) {
+                        for (let dx = -radius; dx <= radius; dx++) {
+                            const nx = x + dx;
+                            const ny = y + dy;
+                            if (nx >= 0 && nx < resultCanvas.width && ny >= 0 && ny < resultCanvas.height) {
+                                const nIdx = (ny * resultCanvas.width + nx) * 4;
+                                if (mask[nIdx + 3] <= 128) { // 非蒙版区域
+                                    r += pixels[nIdx];
+                                    g += pixels[nIdx + 1];
+                                    b += pixels[nIdx + 2];
+                                    count++;
+                                }
+                            }
+                        }
+                    }
+                    
+                    if (count > 0) {
+                        pixels[idx * 4] = r / count;
+                        pixels[idx * 4 + 1] = g / count;
+                        pixels[idx * 4 + 2] = b / count;
+                    }
+                });
+                
+                processed += batch.length;
+                const percent = Math.round((processed / maskPixels.length) * 100);
+                progressFill.style.width = percent + '%';
+                progressText.textContent = `处理中... ${percent}%`;
+                
+                // 让UI更新
+                await new Promise(resolve => setTimeout(resolve, 10));
+            }
+            
+            // 应用处理后的图像
+            resultCtx.putImageData(imageData, 0, 0);
+            
+            // 更新显示
+            ctx.drawImage(resultCanvas, 0, 0);
+            currentImage = resultCanvas;
+            
+            // 准备下载
+            downloadLink.href = resultCanvas.toDataURL('image/png');
+            downloadArea.classList.add('active');
+            
+            progressContainer.classList.remove('active');
+            
+            // 滚动到下载区域
+            downloadArea.scrollIntoView({ behavior: 'smooth' });
+        });
+    </script>
+</body>
+</html>
